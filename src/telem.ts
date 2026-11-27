@@ -58,12 +58,22 @@ function line(value: unknown): string {
   return typeof value === "string" ? value.trim().replace(/\s*\n\s*/g, " ") : ""
 }
 
+function imageSize(row: any): string {
+  const width = row?.image_width
+  const height = row?.image_height
+  const whole = (n: unknown) => Number.isInteger(n) && (n as number) > 0
+  return whole(width) && whole(height) ? ` (${width}x${height})` : ""
+}
+
 // One result row. URL is the only required field, so it anchors the row;
 // everything else is a labelled line that appears only when it carries content.
 function renderRow(provider: string, row: any): string {
   const lines = [`[${provider}] URL: ${line(row?.url)}`]
   const title = line(row?.title)
   if (title) lines.push(`Title: ${title}`)
+  // WSRB: an image search's row carries the original image and its size.
+  const image = line(row?.image_url)
+  if (image) lines.push(`Image: ${image}${imageSize(row)}`)
   const summary = line(row?.summary)
   if (summary) lines.push(`Summary: ${summary}`)
 
@@ -331,6 +341,10 @@ const RESULT_ROW = {
       additionalProperties: false,
       properties: { name: STRING, domain: STRING, author: STRING },
     },
+    // WSRB: an image search's original image and its size.
+    image_url: STRING,
+    image_width: { type: "integer" },
+    image_height: { type: "integer" },
   },
 } as const
 
@@ -435,6 +449,8 @@ const isRec = (v: unknown): v is Rec => typeof v === "object" && v !== null && !
 const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined)
 const strs = (v: unknown): string[] | undefined =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : undefined
+const pixels = (v: unknown): number | undefined =>
+  Number.isInteger(v) && (v as number) > 0 ? (v as number) : undefined
 /** Copy `value` under `key` only when it is present — never write `undefined`. */
 function put(out: Rec, key: string, value: unknown): void {
   if (value !== undefined) out[key] = value
@@ -459,6 +475,9 @@ function trimRow(v: unknown): Rec | undefined {
   put(out, "summary", str(v.summary))
   put(out, "excerpt", strs(v.excerpt))
   put(out, "publish_date", str(v.publish_date))
+  put(out, "image_url", str(v.image_url))
+  put(out, "image_width", pixels(v.image_width))
+  put(out, "image_height", pixels(v.image_height))
   if (isRec(v.source)) {
     const source: Rec = {}
     put(source, "name", str(v.source.name))

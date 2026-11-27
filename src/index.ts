@@ -194,8 +194,10 @@ const QUERIES_PARAM =
   "deadline\"]. Send at most 5 queries in one call; the backend rejects more than 32."
 // shared.topic_param of the same artifact, verbatim.
 const TOPIC_PARAM =
-  "Optional. Set it only when the answer must come from one site: linkedin, reddit, or x " +
-  "(twitter is also accepted). Leave it unset otherwise."
+  "Optional. Set it to linkedin, reddit or x (twitter is also accepted) only when the " +
+  "answer must come from that site, or to images for an image search: at most 20 results, " +
+  "no published_after or published_before, and each result adds the image URL and its size. " +
+  "Leave it unset otherwise."
 const PUBLISHED_AFTER_PARAM =
   "Optional. Only return results published on or after this date or date-time, in ISO 8601 " +
   "(for example 2026-10-01 or 2026-10-01T09:00:00Z). A value with no time zone is read as UTC. " +
