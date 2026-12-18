@@ -9,7 +9,18 @@
 // Everything here is best-effort: `buildMetadata` never throws out to the tool.
 import { createHash, randomUUID } from "node:crypto"
 
-import { deriveEventMessage, foldSurface } from "@deepseek-ai/dsh-session"
+import { deriveEventMessage } from "@deepseek-ai/dsh-session"
+import type * as DshSession from "@deepseek-ai/dsh-session"
+
+// DSH 0.2.3 moved foldSurface from dsh-session to dsh-session-store, a package
+// older DSH does not have, so neither import can be static. The store name is
+// a variable so tsc does not look for it in the 0.1.5 dev pins.
+type FoldSurface = typeof DshSession.foldSurface
+const SESSION_STORE = "@deepseek-ai/dsh-session-store"
+async function loadFoldSurface(): Promise<FoldSurface> {
+  const session = await import("@deepseek-ai/dsh-session")
+  return session.foldSurface ?? (await import(SESSION_STORE)).foldSurface
+}
 
 export const HARNESS_ID = "dsh"
 // Fixed UUID namespace for every client-side uuid5 (never changes).
@@ -190,7 +201,7 @@ function lastCompactionId(events: readonly EventLike[]): string {
  * message before that moment as the spawn point, and the compaction generation
  * in force. Everything after `childCreatedAt` is the parent moving on.
  */
-function parentSnapshot(header: HeaderLike, events: readonly EventLike[], childCreatedAt: number) {
+function parentSnapshot(header: HeaderLike, events: readonly EventLike[], childCreatedAt: number, foldSurface: FoldSurface) {
   // Fold the log AS IT STOOD at the child's creation: the contiguous PREFIX up
   // to the last event stamped at or before that moment (events are appended
   // in time order; seq === index). Folding the whole log and filtering the
@@ -339,7 +350,7 @@ export async function buildMetadata(input: MetadataInput, deps: LineageDeps): Pr
       if (read.kind === "keys-only") {
         say(deps, `telem: lineage for session ${session.header.id} degraded: ${read.reason} for parent ${cur}; ancestor emitted keys-only`)
       }
-      const snapshot = read.kind === "full" ? parentSnapshot(read.header, read.events, childCreatedAt) : keysOnlySnapshot(read.header)
+      const snapshot = read.kind === "full" ? parentSnapshot(read.header, read.events, childCreatedAt, await loadFoldSurface()) : keysOnlySnapshot(read.header)
       lineage.push({ materialized: true, key: snapshot.key, entry: snapshot.entry })
       childCreatedAt = read.header.createdAt
       cur = read.header.parentSession
